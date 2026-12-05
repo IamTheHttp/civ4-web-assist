@@ -20,10 +20,12 @@ Save layout and parser notes: `docs/SAVE_FORMAT.md`.
 ## Verified
 - 12 real saves parse to their last byte with strict enum range checks (`node tests/parse.js`).
 - The inflate port matches Node's zlib byte for byte on all 13 compressed streams.
+- The player loaded the Steam game folder and a save of their own on the GitHub Pages site; the page works.
+- Site: https://iamthehttp.github.io/civ4-web-assist/ (GitHub Pages from `main`, root; each push to `main` rebuilds it).
 
 ## Open items
 - CustomAssets and mod XML: the page has no way to add them (the parser supports extra layers).
 - Formulas not started: happiness (`CvCity::happyLevel`/`unhappyLevel`), health (`goodHealth`/`badHealth`), food
   (`foodDifference`), the game year from the calendar.
-- Not checked in a real browser: Playwright isn't installed on this machine; `tests/page-smoke.js` runs the page's
-  scripts with a stub DOM.
+- No browser test suite: Playwright isn't installed on this machine; `tests/page-smoke.js` runs the page's scripts
+  with a stub DOM.
