@@ -66,7 +66,7 @@ button.filebtn { font: inherit; }
   <h1>Civ4 Empire Viewer</h1>
   <span class="sub">Beyond the Sword</span>
   <div class="topright">
-    <label class="filebtn">Game folder<input id="gamedir" type="file" webkitdirectory multiple></label>
+    <label class="filebtn" id="gamedirlabel">Game folder<input id="gamedir" type="file" webkitdirectory multiple></label>
     <label class="filebtn primary">Save<input id="savefile" type="file" accept=".CivBeyondSwordSave"></label>
     <button id="watch" class="filebtn" type="button" title="Pick your autosave folder; the newest save loads by itself">Watch autosave folder…</button>
     <span id="status" class="status">Load the game folder, then a save.</span>
@@ -79,7 +79,8 @@ button.filebtn { font: inherit; }
     <p><b>Save</b>: a <code>.CivBeyondSwordSave</code> from <code>Documents/My Games/Beyond the Sword/Saves</code>.</p>
     <p>Optional: <b>Watch autosave folder…</b> (Edge or Chrome): pick <code>Saves/single/auto</code>; the newest save
       loads by itself each turn. Turn on autosave every turn in the game options.</p>
-    <p>Everything runs in your browser. The page uploads nothing.</p>
+    <p>The page keeps the game XML and the watched folder in your browser for your next visit.
+      Everything runs in your browser. The page uploads nothing.</p>
   </section>
   <section id="game" class="card" hidden></section>
   <section id="playersec" hidden>
@@ -3299,16 +3300,79 @@ function layersFromFiles(files) {
   return [{ name: 'BtS', files: bts }, { name: 'Warlords', files: wl }, { name: 'Vanilla', files: van }];
 }
 
-$('gamedir').addEventListener('change', (e) => {
+// Browser storage (IndexedDB): the game XML and the watched folder, kept between visits. Every call may fail
+// (private windows, blocked storage); the page then works as if nothing was stored.
+function idb() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open('civ4viewer', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbGet(key) {
+  try {
+    const db = await idb();
+    return await new Promise((resolve, reject) => {
+      const q = db.transaction('kv').objectStore('kv').get(key);
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => reject(q.error);
+    });
+  } catch (e) { return undefined; }
+}
+async function idbPut(key, value) {
+  try {
+    const db = await idb();
+    await new Promise((resolve, reject) => {
+      const t = db.transaction('kv', 'readwrite');
+      t.objectStore('kv').put(value, key);
+      t.oncomplete = resolve;
+      t.onerror = () => reject(t.error);
+    });
+    return true;
+  } catch (e) { return false; }
+}
+
+// Layers whose files are texts already in memory: { name, files: { path: text } }.
+function layersFromTexts(stored) {
+  return stored.map((l) => ({ name: l.name, files: new Map(Object.entries(l.files).map(([k, t]) => [k, () => Promise.resolve(t)])) }));
+}
+const countFiles = (layers) => layers.reduce((n, l) => n + l.files.size, 0);
+
+$('gamedir').addEventListener('change', async (e) => {
   const layers = layersFromFiles(e.target.files);
   if (!layers) {
     setStatus("No game XML found. Pick the folder that holds 'Beyond the Sword' and 'Warlords'.", true);
     return;
   }
-  state.layers = layers;
-  setStatus(`Game XML loaded (${layers.reduce((n, l) => n + l.files.size, 0)} files). Now load a save.`);
+  setStatus('Reading the game XML…');
+  const stored = [];
+  for (const l of layers) {
+    const files = {};
+    for (const [k, get] of l.files) files[k] = await get();
+    stored.push({ name: l.name, files });
+  }
+  state.layers = layersFromTexts(stored);
+  const kept = await idbPut('gamexml', { savedAt: Date.now(), layers: stored });
+  setStatus(`Game XML loaded (${countFiles(state.layers)} files)${kept ? ', kept for your next visit' : ''}. Now load a save.`);
   if (state.pendingSave) loadSave(state.pendingSave);
 });
+
+// On page load: use the game XML from the last visit, and offer to resume watching the last folder.
+(async () => {
+  const stored = await idbGet('gamexml');
+  if (stored && stored.layers && !state.layers) {
+    state.layers = layersFromTexts(stored.layers);
+    const when = new Date(stored.savedAt).toLocaleDateString();
+    setStatus(`Game XML from your last visit (${countFiles(state.layers)} files, ${when}). Load a save.`);
+    $('gamedirlabel').firstChild.textContent = 'Change game folder';
+  }
+  const dir = await idbGet('watchdir');
+  if (dir && window.showDirectoryPicker) {
+    state.lastWatchDir = dir;
+    $('watch').textContent = `Resume watching ${dir.name}`;
+  }
+})();
 
 $('savefile').addEventListener('change', (e) => {
   const f = e.target.files[0];
@@ -3467,8 +3531,19 @@ let watchTimer = null;
 $('watch').addEventListener('click', async () => {
   if (!window.showDirectoryPicker) { setStatus('Folder watching needs Edge or Chrome. You can still open saves one at a time.', true); return; }
   if (!state.layers) { setStatus('Load the game folder first.', true); return; }
-  let dir;
-  try { dir = await window.showDirectoryPicker(); } catch (e) { return; }
+  let dir = null;
+  if (state.lastWatchDir) {
+    // The browser remembers the folder; reading it again needs permission (one click, no picker).
+    try {
+      if ((await state.lastWatchDir.requestPermission({ mode: 'read' })) === 'granted') dir = state.lastWatchDir;
+    } catch (e) { /* the folder is gone or the browser forgot it: pick again */ }
+    state.lastWatchDir = null;
+    $('watch').textContent = 'Watch autosave folder…';
+  }
+  if (!dir) {
+    try { dir = await window.showDirectoryPicker({ id: 'civ4saves' }); } catch (e) { return; }
+  }
+  idbPut('watchdir', dir);
   let last = '';
   const poll = async () => {
     try {

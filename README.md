@@ -13,6 +13,9 @@ Open https://iamthehttp.github.io/civ4-web-assist/ (or `index.html` from a clone
 2. **Save**: pick a save from `Documents/My Games/Beyond the Sword/Saves`.
 3. Optional, Edge or Chrome: **Watch autosave folder…** and pick `Saves/single/auto`. The newest save loads by itself.
 
+The page keeps the game XML in your browser (IndexedDB), so step 1 is needed only once. It also remembers the
+watched folder: after a refresh, **Resume watching** asks for access with one click.
+
 Saves of mods or of games with changed XML in `CustomAssets` don't load yet.
 
 ## Develop
