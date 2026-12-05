@@ -6,7 +6,7 @@ game's XML files and shows the game, the players and your cities in sortable tab
 Everything runs in your browser. The page uploads nothing.
 
 ## Use it
-Open `index.html`, then:
+Open https://iamthehttp.github.io/civ4-web-assist/ (or `index.html` from a clone), then:
 1. **Game folder**: pick the folder that holds `Beyond the Sword` and `Warlords`. On Steam it is
    `steamapps/common/Sid Meier's Civilization IV Beyond the Sword`. The page reads only the XML files in it.
 2. **Save**: pick a save from `Documents/My Games/Beyond the Sword/Saves`.
