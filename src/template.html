@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Civ4 Empire Viewer</title>
+<style>
+:root {
+  --bg: #eef0ec; --panel: #ffffff; --ink: #1d2422; --muted: #5d6a64; --line: #d3d9d4; --stripe: #f5f7f4;
+  --gold: #8a6a12; --head: #e6e9e3; --red: #b42318; --amber: #a05a00; --green: #2e7d32; --accent: #2f6f8f;
+  --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  color-scheme: light; box-sizing: border-box;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14181b; --panel: #1c2226; --ink: #e5eaec; --muted: #94a1a8; --line: #2e373d; --stripe: #20272c;
+    --gold: #e0b43a; --head: #252d33; --red: #ff6b5e; --amber: #ffb347; --green: #8bd48f; --accent: #6cb6d9;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14181b; --panel: #1c2226; --ink: #e5eaec; --muted: #94a1a8; --line: #2e373d; --stripe: #20272c;
+  --gold: #e0b43a; --head: #252d33; --red: #ff6b5e; --amber: #ffb347; --green: #8bd48f; --accent: #6cb6d9;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: inherit; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.4 var(--sans); }
+header.top { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 9px 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 15px; margin: 18px 0 8px; }
+.sub { color: var(--muted); }
+.topright { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+main { padding: 12px 16px 30px; max-width: 100%; }
+.filebtn { font: inherit; color: var(--ink); background: var(--head); border: 1px solid var(--line); border-radius: 4px;
+  padding: 5px 11px; cursor: pointer; display: inline-block; }
+.filebtn:hover { border-color: var(--accent); }
+.filebtn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+.filebtn input { display: none; }
+.status { color: var(--muted); }
+.status.err { color: var(--red); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.facts b { font-weight: 600; }
+.tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th { background: var(--head); position: sticky; top: 0; cursor: pointer; user-select: none; font-weight: 600; }
+th.l, td.l { text-align: left; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+th .arrow { color: var(--muted); font-size: 11px; }
+.num { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.you { color: var(--accent); font-weight: 600; }
+.help { color: var(--muted); max-width: 760px; }
+.help code { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Civ4 Empire Viewer</h1>
+  <span class="sub">Beyond the Sword</span>
+  <div class="topright">
+    <label class="filebtn">Game folder<input id="gamedir" type="file" webkitdirectory multiple></label>
+    <label class="filebtn primary">Save<input id="savefile" type="file" accept=".CivBeyondSwordSave"></label>
+    <span id="status" class="status">Load the game folder, then a save.</span>
+  </div>
+</header>
+<main>
+  <section id="intro" class="card help">
+    <p><b>Game folder</b>: pick the folder that holds <code>Beyond the Sword</code> and <code>Warlords</code>
+      (on Steam: <code>steamapps/common/Sid Meier's Civilization IV Beyond the Sword</code>). The page reads only the XML files in it.</p>
+    <p><b>Save</b>: a <code>.CivBeyondSwordSave</code> from <code>Documents/My Games/Beyond the Sword/Saves</code>.</p>
+    <p>Everything runs in your browser. The page uploads nothing.</p>
+  </section>
+  <section id="game" class="card" hidden></section>
+  <section id="playersec" hidden>
+    <h2>Players</h2>
+    <div class="tablewrap"><table id="players"></table></div>
+  </section>
+  <section id="citysec" hidden>
+    <h2 id="cityhead">Cities</h2>
+    <div class="tablewrap"><table id="cities"></table></div>
+  </section>
+</main>
+<script>
+/*INFLATE*/
+</script>
+<script>
+/*XML*/
+</script>
+<script>
+/*SCHEMA*/
+</script>
+<script>
+/*CIV4SAVE*/
+</script>
+<script id="bts-schema" type="text/plain">/*BTS_SCHEMA*/</script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const state = { layers: null, result: null, sort: {} };
+
+function setStatus(msg, err) {
+  const s = $('status');
+  s.textContent = msg;
+  s.className = 'status' + (err ? ' err' : '');
+}
+
+// Sort the picked files into XML layers by their place under the game folder.
+function layersFromFiles(files) {
+  const bts = new Map(), wl = new Map(), van = new Map();
+  for (const f of files) {
+    const parts = f.webkitRelativePath.split('/').slice(1); // drop the picked folder's own name
+    const rel = parts.join('/');
+    const lower = rel.toLowerCase();
+    if (!lower.endsWith('.xml')) continue;
+    const get = () => f.text();
+    let m;
+    if ((m = /^beyond the sword\/assets\/xml\/(.*)$/i.exec(rel))) bts.set(m[1].toLowerCase(), get);
+    else if ((m = /^warlords\/assets\/xml\/(.*)$/i.exec(rel))) wl.set(m[1].toLowerCase(), get);
+    else if ((m = /^assets\/xml\/(.*)$/i.exec(rel))) van.set(m[1].toLowerCase(), get);
+  }
+  if (!bts.size || !wl.size || !van.size) return null;
+  return [{ name: 'BtS', files: bts }, { name: 'Warlords', files: wl }, { name: 'Vanilla', files: van }];
+}
+
+$('gamedir').addEventListener('change', (e) => {
+  const layers = layersFromFiles(e.target.files);
+  if (!layers) {
+    setStatus("No game XML found. Pick the folder that holds 'Beyond the Sword' and 'Warlords'.", true);
+    return;
+  }
+  state.layers = layers;
+  setStatus(`Game XML loaded (${layers.reduce((n, l) => n + l.files.size, 0)} files). Now load a save.`);
+  if (state.pendingSave) loadSave(state.pendingSave);
+});
+
+$('savefile').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (!state.layers) {
+    state.pendingSave = f;
+    setStatus('Load the game folder first.', true);
+    return;
+  }
+  loadSave(f);
+});
+
+async function loadSave(file) {
+  state.pendingSave = null;
+  setStatus(`Reading ${file.name}…`);
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const schema = $('bts-schema').textContent;
+    const r = await Civ4Save.parseSave(schema, bytes, state.layers, { strictEnums: false });
+    state.result = r;
+    state.fileName = file.name;
+    await loadNames(r);
+    render();
+    const warn = r.warnings.length ? ` ${r.warnings.length} values out of range (shown as numbers).` : '';
+    setStatus(`${file.name}: read.${warn}`);
+  } catch (err) {
+    console.error(err);
+    const misread = /bad array size|out of range|read past end|unknown name/.test(err.message);
+    setStatus(`${file.name}: ${err.message}` + (misread
+      ? ' — the save may use XML that differs from the game folder (a mod or CustomAssets).' : ''), true);
+  }
+}
+
+// Display names: TXT_KEY lookups from the game's text XML (English).
+async function loadNames(r) {
+  const env = r.env;
+  const text = new Map();
+  for (const layer of [...state.layers].reverse()) {
+    for (const [path, get] of layer.files) {
+      if (!path.startsWith('text/')) continue;
+      const doc = Xml.parseXml(await get());
+      for (const t of Xml.select(doc, 'Civ4GameText/TEXT')) {
+        const tag = Xml.childText(t, 'Tag');
+        const en = Xml.child(t, 'English');
+        if (!tag || !en) continue;
+        const v = en.children.length ? Xml.childText(en, 'Text') : en.text.trim();
+        if (v) text.set(tag, v.split(':')[0]);
+      }
+    }
+  }
+  state.text = text;
+  const infoNames = async (file, path) => {
+    const d = await env.doc(file);
+    if (!d) return [];
+    return Xml.select(d.doc, path).map((e) => {
+      const key = Xml.childText(e, 'Description');
+      return text.get(key) || Xml.childText(e, 'Type');
+    });
+  };
+  state.names = {
+    leader: await infoNames('Civilizations/CIV4LeaderHeadInfos.xml', 'Civ4LeaderHeadInfos/LeaderHeadInfos/LeaderHeadInfo'),
+    civ: await infoNames('Civilizations/CIV4CivilizationInfos.xml', 'Civ4CivilizationInfos/CivilizationInfos/CivilizationInfo'),
+    handicap: await infoNames('GameInfo/CIV4HandicapInfo.xml', 'Civ4HandicapInfo/HandicapInfos/HandicapInfo'),
+    speed: await infoNames('GameInfo/CIV4GameSpeedInfo.xml', 'Civ4GameSpeedInfo/GameSpeedInfos/GameSpeedInfo'),
+    world: await infoNames('GameInfo/CIV4WorldInfo.xml', 'Civ4WorldInfo/WorldInfos/WorldInfo'),
+    era: await infoNames('GameInfo/CIV4EraInfos.xml', 'Civ4EraInfos/EraInfos/EraInfo'),
+    civic: await infoNames('GameInfo/CIV4CivicInfos.xml', 'Civ4CivicInfos/CivicInfos/CivicInfo'),
+  };
+}
+
+const SS_TAKEN = 3, SS_COMPUTER = 1;
+const nm = (list, i) => (i >= 0 && state.names[list][i]) || '—';
+const div100 = (v) => (v / 100).toFixed(v % 100 ? 2 : 0);
+
+function render() {
+  const r = state.result, T = r.tree, ic = T.CvInitCore, g = T.CvGameAI.CvGame;
+  const players = [];
+  T.CvPlayerAI.forEach((pa, i) => {
+    const p = pa.CvPlayer;
+    if (!p.EverAlive || ic.SlotStatus[i] === 2 /* SS_CLOSED */) return;
+    const cities = p.Cities.Data.map((c) => c.CvCity);
+    players.push({ i, p, cities, human: ic.SlotStatus[i] === SS_TAKEN, barbarian: i === 18 });
+  });
+  const human = players.find((x) => x.human) || players[0];
+  $('intro').hidden = true;
+
+  $('game').hidden = false;
+  $('game').innerHTML = `<div class="facts">
+    <span><b>${esc(state.fileName)}</b></span>
+    <span>Turn <b>${ic.GameTurn}</b></span>
+    <span>Difficulty <b>${esc(nm('handicap', ic.Handicap[human.i]))}</b></span>
+    <span>Speed <b>${esc(nm('speed', ic.GameSpeed))}</b></span>
+    <span>Map <b>${esc(nm('world', ic.WorldSize))}</b>, ${esc(ic.MapScriptName || '')}</span>
+    <span>You <b>${esc(ic.LeaderName[human.i] || nm('leader', ic.Leader[human.i]))}</b> of ${esc(nm('civ', ic.Civ[human.i]))}</span>
+  </div>`;
+
+  // Players
+  const pcols = [
+    { k: 'name', h: 'Leader', l: true, v: (x) => (ic.LeaderName[x.i] || nm('leader', ic.Leader[x.i])) },
+    { k: 'civ', h: 'Civilization', l: true, v: (x) => nm('civ', ic.Civ[x.i]) },
+    { k: 'alive', h: 'Alive', l: true, v: (x) => (x.p.Alive ? 'yes' : 'no') },
+    { k: 'cities', h: 'Cities', v: (x) => x.cities.length },
+    { k: 'pop', h: 'Population', v: (x) => x.cities.reduce((s, c) => s + c.Population, 0) },
+    { k: 'gold', h: 'Gold', v: (x) => x.p.Gold },
+    { k: 'era', h: 'Era', l: true, v: (x) => nm('era', x.p.CurrentEra) },
+  ];
+  renderTable($('players'), 'players', pcols, players.filter((x) => !x.barbarian),
+    (x) => (x.human ? 'you' : ''));
+  $('playersec').hidden = false;
+
+  // Your cities (stored values; the SDK keeps commerce, culture and maintenance × 100)
+  const YIELD = { food: 0, prod: 1, comm: 2 }, COMM = { gold: 0, sci: 1, cult: 2, esp: 3 };
+  const ccols = [
+    { k: 'name', h: 'City', l: true, v: (c) => state.text.get(c.Name) || c.Name }, // default names are TXT_KEYs
+    { k: 'pop', h: 'Size', v: (c) => c.Population },
+    { k: 'food', h: 'Food (tiles)', v: (c) => c.BaseYieldRate[YIELD.food] },
+    { k: 'stored', h: 'Food stored', v: (c) => c.Food },
+    { k: 'prod', h: 'Hammers (base)', v: (c) => c.BaseYieldRate[YIELD.prod] },
+    { k: 'comm', h: 'Commerce (base)', v: (c) => c.BaseYieldRate[YIELD.comm] },
+    { k: 'gold', h: 'Gold', v: (c) => c.CommerceRate[COMM.gold] / 100, f: (v) => v.toFixed(2).replace(/\.00$/, '') },
+    { k: 'sci', h: 'Research', v: (c) => c.CommerceRate[COMM.sci] / 100, f: (v) => v.toFixed(2).replace(/\.00$/, '') },
+    { k: 'cult', h: 'Culture/turn', v: (c) => c.CommerceRate[COMM.cult] / 100, f: (v) => v.toFixed(2).replace(/\.00$/, '') },
+    { k: 'esp', h: 'Espionage', v: (c) => c.CommerceRate[COMM.esp] / 100, f: (v) => v.toFixed(2).replace(/\.00$/, '') },
+    { k: 'maint', h: 'Maintenance', v: (c) => c.Maintenance / 100, f: (v) => v.toFixed(2).replace(/\.00$/, '') },
+    { k: 'bld', h: 'Buildings', v: (c) => c.NumBuildings },
+    { k: 'founded', h: 'Founded (turn)', v: (c) => c.GameTurnFounded },
+  ];
+  $('cityhead').textContent = `Your cities (${human.cities.length})`;
+  renderTable($('cities'), 'cities', ccols, human.cities);
+  $('citysec').hidden = false;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function renderTable(table, key, cols, rows, rowClass) {
+  const sort = state.sort[key] || { k: null, dir: 1 };
+  const col = cols.find((c) => c.k === sort.k);
+  const sorted = col ? [...rows].sort((a, b) => {
+    const x = col.v(a), y = col.v(b);
+    return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sort.dir;
+  }) : rows;
+  const head = cols.map((c) => `<th class="${c.l ? 'l' : ''}" data-k="${c.k}">${esc(c.h)}${
+    sort.k === c.k ? ` <span class="arrow">${sort.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('');
+  const body = sorted.map((r) => `<tr class="${rowClass ? rowClass(r) : ''}">${cols.map((c) => {
+    const v = c.v(r);
+    const txt = c.f ? c.f(v) : v;
+    return `<td class="${c.l ? 'l' : 'num'}">${esc(txt)}</td>`;
+  }).join('')}</tr>`).join('');
+  table.innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
+  table.querySelectorAll('th').forEach((th) => th.addEventListener('click', () => {
+    const k = th.dataset.k;
+    state.sort[key] = { k, dir: sort.k === k ? -sort.dir : (cols.find((c) => c.k === k).l ? 1 : -1) };
+    renderTable(table, key, cols, rows, rowClass);
+  }));
+}
+</script>
+</body>
+</html>
