@@ -55,6 +55,10 @@ th .arrow { color: var(--muted); font-size: 11px; }
 .you { color: var(--accent); font-weight: 600; }
 .help { color: var(--muted); max-width: 760px; }
 .help code { font-family: var(--mono); }
+td.bad { color: var(--red); font-weight: 600; }
+td.warn { color: var(--amber); }
+td.good { color: var(--green); }
+button.filebtn { font: inherit; }
 </style>
 </head>
 <body>
@@ -64,6 +68,7 @@ th .arrow { color: var(--muted); font-size: 11px; }
   <div class="topright">
     <label class="filebtn">Game folder<input id="gamedir" type="file" webkitdirectory multiple></label>
     <label class="filebtn primary">Save<input id="savefile" type="file" accept=".CivBeyondSwordSave"></label>
+    <button id="watch" class="filebtn" type="button" title="Pick your autosave folder; the newest save loads by itself">Watch autosave folder…</button>
     <span id="status" class="status">Load the game folder, then a save.</span>
   </div>
 </header>
@@ -72,6 +77,8 @@ th .arrow { color: var(--muted); font-size: 11px; }
     <p><b>Game folder</b>: pick the folder that holds <code>Beyond the Sword</code> and <code>Warlords</code>
       (on Steam: <code>steamapps/common/Sid Meier's Civilization IV Beyond the Sword</code>). The page reads only the XML files in it.</p>
     <p><b>Save</b>: a <code>.CivBeyondSwordSave</code> from <code>Documents/My Games/Beyond the Sword/Saves</code>.</p>
+    <p>Optional: <b>Watch autosave folder…</b> (Edge or Chrome): pick <code>Saves/single/auto</code>; the newest save
+      loads by itself each turn. Turn on autosave every turn in the game options.</p>
     <p>Everything runs in your browser. The page uploads nothing.</p>
   </section>
   <section id="game" class="card" hidden></section>
@@ -95,6 +102,9 @@ th .arrow { color: var(--muted); font-size: 11px; }
 </script>
 <script>
 /*CIV4SAVE*/
+</script>
+<script>
+/*RULES*/
 </script>
 <script id="bts-schema" type="text/plain">/*BTS_SCHEMA*/</script>
 <script>
@@ -157,6 +167,7 @@ async function loadSave(file) {
     const r = await Civ4Save.parseSave(schema, bytes, state.layers, { strictEnums: false });
     state.result = r;
     state.fileName = file.name;
+    state.model = await Civ4Rules.build(r);
     await loadNames(r);
     render();
     const warn = r.warnings.length ? ` ${r.warnings.length} values out of range (shown as numbers).` : '';
@@ -172,21 +183,8 @@ async function loadSave(file) {
 // Display names: TXT_KEY lookups from the game's text XML (English).
 async function loadNames(r) {
   const env = r.env;
-  const text = new Map();
-  for (const layer of [...state.layers].reverse()) {
-    for (const [path, get] of layer.files) {
-      if (!path.startsWith('text/')) continue;
-      const doc = Xml.parseXml(await get());
-      for (const t of Xml.select(doc, 'Civ4GameText/TEXT')) {
-        const tag = Xml.childText(t, 'Tag');
-        const en = Xml.child(t, 'English');
-        if (!tag || !en) continue;
-        const v = en.children.length ? Xml.childText(en, 'Text') : en.text.trim();
-        if (v) text.set(tag, v.split(':')[0]);
-      }
-    }
-  }
-  state.text = text;
+  if (state.textLayers !== state.layers) { state.text = await loadText(); state.textLayers = state.layers; }
+  const text = state.text;
   const infoNames = async (file, path) => {
     const d = await env.doc(file);
     if (!d) return [];
@@ -204,6 +202,25 @@ async function loadNames(r) {
     era: await infoNames('GameInfo/CIV4EraInfos.xml', 'Civ4EraInfos/EraInfos/EraInfo'),
     civic: await infoNames('GameInfo/CIV4CivicInfos.xml', 'Civ4CivicInfos/CivicInfos/CivicInfo'),
   };
+}
+
+// The game's text XML (English), read once per game folder.
+async function loadText() {
+  const text = new Map();
+  for (const layer of [...state.layers].reverse()) {
+    for (const [path, get] of layer.files) {
+      if (!path.startsWith('text/')) continue;
+      const doc = Xml.parseXml(await get());
+      for (const t of Xml.select(doc, 'Civ4GameText/TEXT')) {
+        const tag = Xml.childText(t, 'Tag');
+        const en = Xml.child(t, 'English');
+        if (!tag || !en) continue;
+        const v = en.children.length ? Xml.childText(en, 'Text') : en.text.trim();
+        if (v) text.set(tag, v.split(':')[0]);
+      }
+    }
+  }
+  return text;
 }
 
 const SS_TAKEN = 3, SS_COMPUTER = 1;
@@ -263,10 +280,57 @@ function render() {
     { k: 'bld', h: 'Buildings', v: (c) => c.NumBuildings },
     { k: 'founded', h: 'Founded (turn)', v: (c) => c.GameTurnFounded },
   ];
+  const m = (c) => state.model.players[human.i].find((x) => x.city === c);
+  const fmtTurns = (v) => (v === null ? '—' : v);
+  ccols.splice(2, 0,
+    { k: 'happy', h: 'Happy', v: (c) => m(c).happy },
+    { k: 'unhappy', h: 'Unhappy', v: (c) => m(c).unhappy },
+    { k: 'hmargin', h: 'Happy margin', v: (c) => m(c).happy - m(c).unhappy,
+      cls: (v) => (v < 0 ? 'bad' : v === 0 ? 'warn' : '') },
+    { k: 'healthy', h: 'Healthy', v: (c) => m(c).good },
+    { k: 'sick', h: 'Unhealthy', v: (c) => m(c).bad },
+    { k: 'hlmargin', h: 'Health margin', v: (c) => m(c).good - m(c).bad,
+      cls: (v) => (v < 0 ? 'bad' : v === 0 ? 'warn' : '') },
+    { k: 'fooddiff', h: 'Food +/−', v: (c) => m(c).foodDiff, f: (v) => (v > 0 ? '+' + v : v),
+      cls: (v) => (v < 0 ? 'bad' : v === 0 ? 'warn' : '') },
+    { k: 'grow', h: 'Grows in', v: (c) => (m(c).turnsToGrow ?? 9999), f: (v) => (v === 9999 ? '—' : v) });
   $('cityhead').textContent = `Your cities (${human.cities.length})`;
   renderTable($('cities'), 'cities', ccols, human.cities);
   $('citysec').hidden = false;
 }
+
+// Folder watching (Edge/Chrome): reload the newest save whenever it changes.
+let watchTimer = null;
+$('watch').addEventListener('click', async () => {
+  if (!window.showDirectoryPicker) { setStatus('Folder watching needs Edge or Chrome. You can still open saves one at a time.', true); return; }
+  if (!state.layers) { setStatus('Load the game folder first.', true); return; }
+  let dir;
+  try { dir = await window.showDirectoryPicker(); } catch (e) { return; }
+  let last = '';
+  const poll = async () => {
+    try {
+      let newest = null;
+      for await (const entry of dir.values()) {
+        if (entry.kind !== 'file' || !/\.CivBeyondSwordSave$/i.test(entry.name)) continue;
+        const f = await entry.getFile();
+        if (!newest || f.lastModified > newest.lastModified) newest = f;
+      }
+      if (!newest) { setStatus(`Watching ${dir.name}: no saves yet`); return; }
+      const sig = newest.name + '|' + newest.lastModified + '|' + newest.size;
+      if (sig !== last) {
+        last = sig;
+        await new Promise((r) => setTimeout(r, 800)); // let the game finish writing
+        await loadSave(await (await dir.getFileHandle(newest.name)).getFile());
+        if (!$('status').classList.contains('err')) {
+          setStatus(`Watching ${dir.name} · loaded ${newest.name} at ${new Date().toLocaleTimeString()}`);
+        }
+      }
+    } catch (e) { setStatus('Watching stopped: ' + e.message, true); clearInterval(watchTimer); }
+  };
+  clearInterval(watchTimer);
+  await poll();
+  watchTimer = setInterval(poll, 3000);
+});
 
 function esc(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -284,7 +348,7 @@ function renderTable(table, key, cols, rows, rowClass) {
   const body = sorted.map((r) => `<tr class="${rowClass ? rowClass(r) : ''}">${cols.map((c) => {
     const v = c.v(r);
     const txt = c.f ? c.f(v) : v;
-    return `<td class="${c.l ? 'l' : 'num'}">${esc(txt)}</td>`;
+    return `<td class="${c.l ? 'l' : 'num'} ${c.cls ? c.cls(v) : ''}">${esc(txt)}</td>`;
   }).join('')}</tr>`).join('');
   table.innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
   table.querySelectorAll('th').forEach((th) => th.addEventListener('click', () => {

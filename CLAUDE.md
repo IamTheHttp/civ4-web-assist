@@ -19,13 +19,18 @@ Save layout and parser notes: `docs/SAVE_FORMAT.md`.
 
 ## Verified
 - 12 real saves parse to their last byte with strict enum range checks (`node tests/parse.js`).
+- Happiness (`src/rules.js`, `CvCity::happyLevel`/`unhappyLevel`): angry citizens = pop − working − specialists
+  (free specialists use no citizen) in **36/36** cities with angry citizens, all players, all saves
+  (`node tests/rules-check.js`). The other mismatches (32/369) are off by one with 0 angry: a citizen not yet
+  assigned after the city grew or shrank.
 - The inflate port matches Node's zlib byte for byte on all 13 compressed streams.
 - The player loaded the Steam game folder and a save of their own on the GitHub Pages site; the page works.
 - Site: https://iamthehttp.github.io/civ4-web-assist/ (GitHub Pages from `main`, root; each push to `main` rebuilds it).
 
 ## Open items
 - CustomAssets and mod XML: the page has no way to add them (the parser supports extra layers).
-- Formulas not started: happiness (`CvCity::happyLevel`/`unhappyLevel`), health (`goodHealth`/`badHealth`), food
-  (`foodDifference`), the game year from the calendar.
+- Health, food surplus and turns to grow (`src/rules.js`) are transcribed from the SDK but not checked: the save
+  stores no food or health totals. Check them against the city screen.
+- The game year from the calendar.
 - No browser test suite: Playwright isn't installed on this machine; `tests/page-smoke.js` runs the page's scripts
   with a stub DOM.

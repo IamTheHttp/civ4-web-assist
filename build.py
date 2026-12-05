@@ -20,7 +20,8 @@ if '</script' in schema.lower():
 
 html = read('template.html')
 for marker, name in [('/*INFLATE*/', 'inflate.js'), ('/*XML*/', 'xml.js'), ('/*SCHEMA*/', 'schema.js'),
-                     ('/*CIV4SAVE*/', 'civ4save.js'), ('/*BTS_SCHEMA*/', 'BTS.schema')]:
+                     ('/*CIV4SAVE*/', 'civ4save.js'), ('/*RULES*/', 'rules.js'),
+                     ('/*BTS_SCHEMA*/', 'BTS.schema')]:
     if marker not in html:
         raise SystemExit(f'marker {marker} missing from template.html')
     html = html.replace(marker, read(name))

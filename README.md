@@ -1,7 +1,8 @@
 # Civ4 Empire Viewer
 
 An offline web page for **Civilization IV: Beyond the Sword** (3.19). It reads a save (`.CivBeyondSwordSave`) and the
-game's XML files and shows the game, the players and your cities in sortable tables.
+game's XML files and shows the game, the players and your cities in sortable tables: happiness, health, food
+surplus and turns to grow per city, with the game's own rules from the 3.19 SDK.
 
 Everything runs in your browser. The page uploads nothing.
 
@@ -10,6 +11,7 @@ Open https://iamthehttp.github.io/civ4-web-assist/ (or `index.html` from a clone
 1. **Game folder**: pick the folder that holds `Beyond the Sword` and `Warlords`. On Steam it is
    `steamapps/common/Sid Meier's Civilization IV Beyond the Sword`. The page reads only the XML files in it.
 2. **Save**: pick a save from `Documents/My Games/Beyond the Sword/Saves`.
+3. Optional, Edge or Chrome: **Watch autosave folder…** and pick `Saves/single/auto`. The newest save loads by itself.
 
 Saves of mods or of games with changed XML in `CustomAssets` don't load yet.
 
@@ -19,6 +21,8 @@ Saves of mods or of games with changed XML in `CustomAssets` don't load yet.
   `local-data/saves/`.
 - Parser test: `node tests/parse.js local-data/saves/*.CivBeyondSwordSave` parses each save to its last byte.
   `--override Buildings/CIV4BuildingInfos.xml=<file>` adds a CustomAssets file.
+- Happiness check: `node tests/rules-check.js local-data/saves/*.CivBeyondSwordSave` compares the computed angry
+  citizens with the citizens the save leaves unassigned.
 - Page test without a browser: `node tests/page-smoke.js <game folder> <save>` runs the page's scripts with a stub DOM
   and prints the tables.
 
